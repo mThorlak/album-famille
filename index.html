@@ -64,17 +64,17 @@
   .message { color:#c2453a; font-weight:800; min-height:32px; margin-top:16px; }
 
   /* Grilles */
-  .grille { display:grid; gap:18px; padding:18px; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); }
+  .grille { display:grid; gap:18px; padding:18px; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); }
   .album {
-    background:#fff; border-radius:28px; padding:10px; cursor:pointer; box-shadow:var(--ombre);
+    background:#fff; border-radius:28px; padding:8px; cursor:pointer; box-shadow:var(--ombre);
     border:3px solid var(--bleu); transition:transform .1s;
   }
   .album:nth-child(3n+2) { border-color:var(--jaune); box-shadow:0 6px 0 rgba(245,184,46,.3); }
   .album:nth-child(3n) { border-color:var(--menthe); box-shadow:0 6px 0 rgba(120,190,160,.3); }
   .album:active { transform:scale(.97); }
   .album .vignette { aspect-ratio:1; border-radius:20px; background:var(--creme) center/cover no-repeat; }
-  .album .nom { overflow-wrap:break-word; hyphens:auto; padding:10px 6px 2px; font-weight:800; font-size:22px; }
-  .album .nb { padding:0 6px 6px; color:#7a869c; font-size:18px; }
+  .album .nom { overflow-wrap:break-word; hyphens:manual; padding:10px 4px 2px; font-weight:800; font-size:20px; line-height:1.25; }
+  .album .nb { padding:2px 4px 6px; color:#7a869c; font-size:18px; }
   .photo {
     aspect-ratio:1; border-radius:22px; background:var(--bleu) center/cover no-repeat; cursor:pointer;
     border:4px solid #fff; box-shadow:0 4px 0 rgba(91,143,201,.25);
@@ -113,6 +113,30 @@
   .puce .emoji { font-size:30px; line-height:1.1; }
   .puce:active { box-shadow:0 1px 0 rgba(91,143,201,.3); }
   .puce.choisie { background:var(--bleu-fonce); border-color:var(--bleu-fonce); color:#fff; box-shadow:0 4px 0 #4676ad; }
+
+  /* Petits titres de rubrique sur l'accueil */
+  .rubrique { display:flex; align-items:center; gap:8px; padding:16px 18px 0; font-weight:800; font-size:21px; color:var(--texte); }
+  .rubrique .note { font-size:16px; color:#7a869c; font-weight:500; }
+  /* Thèmes de l'accueil : une seule rangée qu'on fait glisser du doigt */
+  #filtres-accueil { display:flex; overflow-x:auto; gap:10px; padding:10px 18px 12px; scroll-snap-type:x proximity; scroll-padding-left:18px; scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to right, #000 85%, transparent); mask-image:linear-gradient(to right, #000 85%, transparent); }
+  #filtres-accueil::-webkit-scrollbar { display:none; }
+  #filtres-accueil .puce { flex:none; width:86px; scroll-snap-align:start; }
+  #filtres-accueil .puce:last-child { margin-right:40px; }
+  /* Bouton Retour compact, toujours sur une ligne */
+  header button.secondaire { flex:none; white-space:nowrap; padding:10px 16px; font-size:20px; }
+  #titre-album { font-size:24px; overflow-wrap:break-word; }
+  /* Code : bouton pour voir ce qu'on tape */
+  .saisie { position:relative; margin:20px 0; }
+  .saisie input { margin:0 !important; padding-right:70px !important; }
+  .saisie .oeil-code { position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; box-shadow:none;
+    width:auto !important; padding:8px 12px !important; font-size:26px !important; color:var(--texte); }
+  .saisie .oeil-code:active { transform:translateY(-50%) scale(.92); }
+  /* Petit téléphone : on garde la place pour le titre */
+  @media (max-width:360px) { #ecran-photos header svg.perso { display:none; } h1 { font-size:24px; } .grille { gap:12px; padding:14px; } .album .nom { font-size:17px; } }
+  /* Astuce dans la visionneuse */
+  #visionneuse .astuce { text-align:center; color:rgba(255,255,255,.8); font-size:18px; padding:6px 10px 0; transition:opacity .6s; }
+  #visionneuse .astuce.partie { opacity:0; }
 
   /* Chargement */
   .chargement { grid-column:1/-1; text-align:center; padding:40px; color:#7a869c; font-weight:800; }
@@ -230,7 +254,10 @@
   <div class="carte">
     <h1 class="titre">Album de famille</h1>
     <p>Entrez le code de la famille&nbsp;:</p>
-    <input id="code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div class="saisie">
+      <input id="code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Code de la famille">
+      <button type="button" class="oeil-code" id="oeil-code" onclick="basculerCode()" aria-label="Voir le code">🙈</button>
+    </div>
     <button onclick="valider()">Voir les photos ♡</button>
     <div class="message" id="msg-code"></div>
   </div>
@@ -238,7 +265,9 @@
 
 <div id="ecran-albums" class="cache">
   <header><svg class="perso"><use href="#pingouin"/></svg><h1 class="titre">Album de famille</h1><svg class="perso"><use href="#cochon"/></svg></header>
-  <div id="filtres-accueil" class="filtres cache"></div>
+  <div id="rubrique-themes" class="rubrique cache">✨ Par thème <span class="note">(glissez →)</span></div>
+  <div id="filtres-accueil" class="cache"></div>
+  <div class="rubrique">📚 Les albums</div>
   <div id="albums" class="grille"><div class="chargement"><svg class="perso"><use href="#pingouin"/></svg>Chargement…</div></div>
 </div>
 
@@ -259,6 +288,7 @@
       <div class="jauge"><div id="jauge-video"></div></div>
     </div>
   </div>
+  <div class="astuce" id="astuce">Glissez le doigt pour changer de photo</div>
   <div class="nav"><button onclick="bouger(-1)">‹ Avant</button><button onclick="bouger(1)">Après ›</button></div>
 </div>
 
@@ -355,10 +385,12 @@ function filtresAccueil(albums) {
   const tout = albums.reduce((t, a) => t | (a.types || 0), 0);
   const presents = TYPES.filter(t => tout & t.bit);
   const c = $('filtres-accueil');
-  c.innerHTML = '<div class="question">Voir toutes les photos de…</div>';
+  c.innerHTML = '';
   presents.forEach(t => c.appendChild(puce(t.emoji, t.nom, false, () => ouvrirType(t))));
   // Seulement des vidéos, ou rien d'analysé encore ? Pas besoin de filtre.
-  c.classList.toggle('cache', !presents.some(t => t.cle !== 'videos'));
+  const rien = !presents.some(t => t.cle !== 'videos');
+  c.classList.toggle('cache', rien);
+  $('rubrique-themes').classList.toggle('cache', rien);
 }
 function ouvrirType(t) {
   ouvrirListe(t.emoji + ' ' + t.nom, appel('listerParType', t.cle), false);
@@ -380,6 +412,7 @@ function ouvrirListe(titre, promesse, avecFiltres) {
   $('filtres-album').classList.add('cache');
   $('photos').innerHTML = '<div class="chargement"><svg class="perso"><use href="#cochon"/></svg>Chargement…</div>';
   montrer('ecran-photos');
+  history.pushState({ ecran: 'photos' }, '');
   promesse.then(liste => {
     toutesPhotos = liste;
     if (avecFiltres) filtresAlbum(null); else afficherGrille(liste);
@@ -410,11 +443,29 @@ function afficherGrille(liste) {
   });
   remplirVignettes(c);
 }
-function retourAlbums() { montrer('ecran-albums'); }
+// Le bouton « retour » du téléphone ferme la photo, puis revient aux albums (au lieu de quitter l'appli).
+function retourAlbums() { if (history.state) history.back(); else montrer('ecran-albums'); }
+window.addEventListener('popstate', () => {
+  if (!$('visionneuse').classList.contains('cache')) fermerVraiment();
+  else if (!$('ecran-photos').classList.contains('cache')) montrer('ecran-albums');
+});
+function basculerCode() {
+  const i = $('code'), voir = i.type === 'password';
+  i.type = voir ? 'text' : 'password';
+  $('oeil-code').textContent = voir ? '👀' : '🙈';
+  $('oeil-code').setAttribute('aria-label', voir ? 'Cacher le code' : 'Voir le code');
+  i.focus();
+}
 
 function ouvrirPhoto(i) {
   index = i;
   $('visionneuse').classList.remove('cache');
+  history.pushState({ ecran: 'photo' }, '');
+  // L'astuce « glissez le doigt » s'efface toute seule, et n'apparaît plus après quelques fois.
+  const vues = +(localStorage.getItem('astuceVue') || 0);
+  $('astuce').classList.toggle('cache', vues >= 3);
+  $('astuce').classList.remove('partie');
+  if (vues < 3) { localStorage.setItem('astuceVue', vues + 1); setTimeout(() => $('astuce').classList.add('partie'), 4000); }
   afficher();
 }
 function afficher(sens) {
@@ -497,7 +548,8 @@ async function chargerVideo(p) {
   return urlVideo;
 }
 function bouger(d) { index = (index + d + photos.length) % photos.length; afficher(d); }
-function fermer() { arreterVideo(); $('visionneuse').classList.add('cache'); $('grande').src = ''; }
+function fermer() { if (history.state && history.state.ecran === 'photo') history.back(); else fermerVraiment(); }
+function fermerVraiment() { arreterVideo(); $('visionneuse').classList.add('cache'); $('grande').src = ''; }
 
 // Glisser du doigt à gauche / à droite
 let x0 = null;
