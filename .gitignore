@@ -1,0 +1,3 @@
+# Identifiants clasp : ne jamais les commiter (ils vont dans les secrets GitHub)
+.clasp.json
+.clasprc.json

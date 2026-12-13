@@ -1,0 +1,57 @@
+# Envoie le dossier apps-script vers Google Apps Script et met à jour le déploiement
+# existant (même lien /exec) à chaque fusion sur main qui touche ce dossier.
+# Configuration unique : voir DEPLOIEMENT.md (secrets CLASPRC_JSON, SCRIPT_ID, DEPLOYMENT_ID).
+name: Déployer Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - '.github/workflows/deployer-apps-script.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deployer-apps-script
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer clasp
+        run: npm install -g @google/clasp@3
+
+      - name: Préparer les identifiants (jamais écrits dans le dépôt)
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          for v in CLASPRC_JSON SCRIPT_ID DEPLOYMENT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v manquant (voir DEPLOIEMENT.md)"; exit 1; fi
+          done
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+
+      - name: Envoyer le code vers Apps Script
+        run: clasp push --force
+
+      - name: Publier une nouvelle version sur le lien /exec existant
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: clasp update-deployment "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Effacer les identifiants
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" .clasp.json
