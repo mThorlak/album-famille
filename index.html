@@ -101,12 +101,16 @@
   #visionneuse .nav { display:flex; gap:14px; padding:14px; }
   #visionneuse .nav button { flex:1; font-size:26px; padding:20px; }
 
-  /* Filtres photos / vidéos : grosses pastilles faciles à toucher */
-  .filtres { display:flex; flex-wrap:wrap; gap:10px 8px; padding:14px 18px 0; align-items:center; }
+  /* Filtres par type : grosses pastilles faciles à toucher */
+  /* Tuiles : grosse image + mot court, 4 par ligne sur un petit téléphone, toujours bien alignées */
+  .filtres { display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:10px 8px; padding:14px 18px 0; }
+  .filtres .question { grid-column:1/-1; font-weight:800; font-size:20px; color:#a07a72; }
   .puce {
-    font-size:19px; padding:9px 14px; background:#fff; color:var(--texte);
+    display:flex; flex-direction:column; align-items:center; gap:2px; min-height:76px; padding:8px 2px 6px;
+    font-size:16px; line-height:1.15; border-radius:22px; background:#fff; color:var(--texte);
     border:3px solid var(--rose); box-shadow:0 4px 0 rgba(242,138,166,.3);
   }
+  .puce .emoji { font-size:30px; line-height:1.1; }
   .puce:active { box-shadow:0 1px 0 rgba(242,138,166,.3); }
   .puce.choisie { background:var(--rose-fonce); border-color:var(--rose-fonce); color:#fff; box-shadow:0 4px 0 #d06683; }
 
@@ -312,24 +316,37 @@ function chargerAlbums(depuisCode) {
   }).catch(erreur);
 }
 
-// Tri simple : photos ou vidéos.
+// Types de photos (trouvés par l'analyse automatique, voir le guide). Le chiffre correspond à Code.gs.
 const TYPES = [
-  { nom: '📷 Photos', garde: p => !p.video },
-  { nom: '🎬 Vidéos', garde: p => p.video }
+  { cle: 'personnes', bit: 1,   nom: 'Famille',   emoji: '👨‍👩‍👧' },
+  { cle: 'enfants',   bit: 2,   nom: 'Enfants',   emoji: '🧸' },
+  { cle: 'animaux',   bit: 4,   nom: 'Animaux',   emoji: '🐶' },
+  { cle: 'nature',    bit: 8,   nom: 'Nature',    emoji: '🌳' },
+  { cle: 'fetes',     bit: 16,  nom: 'Fêtes',     emoji: '🎉' },
+  { cle: 'repas',     bit: 32,  nom: 'Repas',     emoji: '🍰' },
+  { cle: 'videos',    bit: 128, nom: 'Vidéos',    emoji: '🎬' }
 ];
-function puce(texte, choisie, action) {
+function puce(emoji, texte, choisie, action) {
   const b = document.createElement('button');
   b.className = 'puce' + (choisie ? ' choisie' : '');
-  b.textContent = texte;
+  b.innerHTML = '<span class="emoji"></span><span></span>';
+  b.firstChild.textContent = emoji;
+  b.lastChild.textContent = texte;
   b.onclick = action;
   return b;
 }
-// Accueil : « Toutes les vidéos », s'il y a des vidéos et des photos.
+// Accueil : « Voir toutes les photos de… » (tous albums confondus)
 function filtresAccueil(albums) {
+  const tout = albums.reduce((t, a) => t | (a.types || 0), 0);
+  const presents = TYPES.filter(t => tout & t.bit);
   const c = $('filtres-accueil');
-  c.innerHTML = '';
-  c.appendChild(puce('🎬 Toutes les vidéos', false, () => ouvrirListe('🎬 Toutes les vidéos', appel('listerVideos'), false)));
-  c.classList.toggle('cache', !(albums.some(a => a.nbVideos) && albums.some(a => a.nb)));
+  c.innerHTML = '<div class="question">Voir toutes les photos de…</div>';
+  presents.forEach(t => c.appendChild(puce(t.emoji, t.nom, false, () => ouvrirType(t))));
+  // Seulement des vidéos, ou rien d'analysé encore ? Pas besoin de filtre.
+  c.classList.toggle('cache', !presents.some(t => t.cle !== 'videos'));
+}
+function ouvrirType(t) {
+  ouvrirListe(t.emoji + ' ' + t.nom, appel('listerParType', t.cle), false);
 }
 
 function compte(a) {
@@ -353,19 +370,21 @@ function ouvrirListe(titre, promesse, avecFiltres) {
     if (avecFiltres) filtresAlbum(null); else afficherGrille(liste);
   }).catch(erreur);
 }
-// Dans un album qui a des photos et des vidéos : « Tout », « Photos » ou « Vidéos ».
+// Dans un album : « Tout », puis les types présents dans cet album.
 function filtresAlbum(choix) {
+  const tout = toutesPhotos.reduce((t, p) => t | (p.t || 0), 0);
+  const presents = TYPES.filter(t => tout & t.bit);
   const c = $('filtres-album');
   c.innerHTML = '';
-  c.appendChild(puce('Tout', !choix, () => filtresAlbum(null)));
-  TYPES.forEach(t => c.appendChild(puce(t.nom, choix === t, () => filtresAlbum(t))));
-  c.classList.toggle('cache', !TYPES.every(t => toutesPhotos.some(t.garde)));
-  afficherGrille(choix ? toutesPhotos.filter(choix.garde) : toutesPhotos);
+  c.appendChild(puce('🌈', 'Tout', !choix, () => filtresAlbum(null)));
+  presents.forEach(t => c.appendChild(puce(t.emoji, t.nom, choix === t, () => filtresAlbum(t))));
+  c.classList.toggle('cache', !presents.some(t => t.cle !== 'videos'));
+  afficherGrille(choix ? toutesPhotos.filter(p => (p.t || 0) & choix.bit) : toutesPhotos);
 }
 function afficherGrille(liste) {
   photos = liste;
   const c = $('photos');
-  c.innerHTML = liste.length ? '' : '<div class="chargement"><svg class="perso"><use href="#canard"/></svg>Rien ici pour l\'instant.</div>';
+  c.innerHTML = liste.length ? '' : '<div class="chargement"><svg class="perso"><use href="#canard"/></svg>Pas de photo de ce genre pour l\'instant.</div>';
   liste.forEach((p, i) => {
     const d = document.createElement('div');
     d.className = 'photo' + (p.video ? ' video' : '');
