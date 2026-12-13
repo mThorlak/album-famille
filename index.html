@@ -101,6 +101,19 @@
   #visionneuse .nav { display:flex; gap:14px; padding:14px; }
   #visionneuse .nav button { flex:1; font-size:26px; padding:20px; }
 
+  /* Filtres par type : grosses pastilles faciles à toucher */
+  /* Tuiles : grosse image + mot court, 4 par ligne sur un petit téléphone, toujours bien alignées */
+  .filtres { display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:10px 8px; padding:14px 18px 0; }
+  .filtres .question { grid-column:1/-1; font-weight:800; font-size:20px; color:#a07a72; }
+  .puce {
+    display:flex; flex-direction:column; align-items:center; gap:2px; min-height:76px; padding:8px 2px 6px;
+    font-size:16px; line-height:1.15; border-radius:22px; background:#fff; color:var(--texte);
+    border:3px solid var(--rose); box-shadow:0 4px 0 rgba(242,138,166,.3);
+  }
+  .puce .emoji { font-size:30px; line-height:1.1; }
+  .puce:active { box-shadow:0 1px 0 rgba(242,138,166,.3); }
+  .puce.choisie { background:var(--rose-fonce); border-color:var(--rose-fonce); color:#fff; box-shadow:0 4px 0 #d06683; }
+
   /* Chargement */
   .chargement { grid-column:1/-1; text-align:center; padding:40px; color:#a07a72; font-weight:800; }
   .chargement svg.perso { width:80px; height:80px; margin:0 auto 10px; animation:sautiller .7s ease-in-out infinite alternate; }
@@ -207,11 +220,13 @@
 
 <div id="ecran-albums" class="cache">
   <header><svg class="perso"><use href="#canard"/></svg><h1 class="titre">Album de famille</h1><svg class="perso"><use href="#cochon"/></svg></header>
+  <div id="filtres-accueil" class="filtres cache"></div>
   <div id="albums" class="grille"><div class="chargement"><svg class="perso"><use href="#canard"/></svg>Chargement…</div></div>
 </div>
 
 <div id="ecran-photos" class="cache">
   <header><button class="secondaire" onclick="retourAlbums()">‹ Retour</button><h1 id="titre-album"></h1><svg class="perso"><use href="#cochon"/></svg></header>
+  <div id="filtres-album" class="filtres cache"></div>
   <div id="photos" class="grille"></div>
 </div>
 
@@ -296,8 +311,42 @@ function chargerAlbums(depuisCode) {
       d.style.setProperty('--i', Math.min(c.children.length, 12));
       c.appendChild(d);
     });
+    filtresAccueil(albums);
     remplirVignettes(c);
   }).catch(erreur);
+}
+
+// Types de photos (trouvés par l'analyse automatique, voir le guide). Le chiffre correspond à Code.gs.
+const TYPES = [
+  { cle: 'personnes', bit: 1,   nom: 'Famille',   emoji: '👨‍👩‍👧' },
+  { cle: 'enfants',   bit: 2,   nom: 'Enfants',   emoji: '🧸' },
+  { cle: 'animaux',   bit: 4,   nom: 'Animaux',   emoji: '🐶' },
+  { cle: 'nature',    bit: 8,   nom: 'Nature',    emoji: '🌳' },
+  { cle: 'fetes',     bit: 16,  nom: 'Fêtes',     emoji: '🎉' },
+  { cle: 'repas',     bit: 32,  nom: 'Repas',     emoji: '🍰' },
+  { cle: 'videos',    bit: 128, nom: 'Vidéos',    emoji: '🎬' }
+];
+function puce(emoji, texte, choisie, action) {
+  const b = document.createElement('button');
+  b.className = 'puce' + (choisie ? ' choisie' : '');
+  b.innerHTML = '<span class="emoji"></span><span></span>';
+  b.firstChild.textContent = emoji;
+  b.lastChild.textContent = texte;
+  b.onclick = action;
+  return b;
+}
+// Accueil : « Voir toutes les photos de… » (tous albums confondus)
+function filtresAccueil(albums) {
+  const tout = albums.reduce((t, a) => t | (a.types || 0), 0);
+  const presents = TYPES.filter(t => tout & t.bit);
+  const c = $('filtres-accueil');
+  c.innerHTML = '<div class="question">Voir toutes les photos de…</div>';
+  presents.forEach(t => c.appendChild(puce(t.emoji, t.nom, false, () => ouvrirType(t))));
+  // Seulement des vidéos, ou rien d'analysé encore ? Pas besoin de filtre.
+  c.classList.toggle('cache', !presents.some(t => t.cle !== 'videos'));
+}
+function ouvrirType(t) {
+  ouvrirListe(t.emoji + ' ' + t.nom, appel('listerParType', t.cle), false);
 }
 
 function compte(a) {
@@ -308,23 +357,43 @@ function compte(a) {
 }
 
 function ouvrirAlbum(a) {
-  $('titre-album').textContent = a.nom;
+  ouvrirListe(a.nom, appel('listerPhotos', a.id), true);
+}
+let toutesPhotos = [];
+function ouvrirListe(titre, promesse, avecFiltres) {
+  $('titre-album').textContent = titre;
+  $('filtres-album').classList.add('cache');
   $('photos').innerHTML = '<div class="chargement"><svg class="perso"><use href="#cochon"/></svg>Chargement…</div>';
   montrer('ecran-photos');
-  appel('listerPhotos', a.id).then(liste => {
-    photos = liste;
-    const c = $('photos');
-    c.innerHTML = '';
-    liste.forEach((p, i) => {
-      const d = document.createElement('div');
-      d.className = 'photo' + (p.video ? ' video' : '');
-      d.dataset.img = p.id;
-      d.onclick = () => ouvrirPhoto(i);
-      d.style.setProperty('--i', Math.min(c.children.length, 12));
-      c.appendChild(d);
-    });
-    remplirVignettes(c);
+  promesse.then(liste => {
+    toutesPhotos = liste;
+    if (avecFiltres) filtresAlbum(null); else afficherGrille(liste);
   }).catch(erreur);
+}
+// Dans un album : « Tout », puis les types présents dans cet album.
+function filtresAlbum(choix) {
+  const tout = toutesPhotos.reduce((t, p) => t | (p.t || 0), 0);
+  const presents = TYPES.filter(t => tout & t.bit);
+  const c = $('filtres-album');
+  c.innerHTML = '';
+  c.appendChild(puce('🌈', 'Tout', !choix, () => filtresAlbum(null)));
+  presents.forEach(t => c.appendChild(puce(t.emoji, t.nom, choix === t, () => filtresAlbum(t))));
+  c.classList.toggle('cache', !presents.some(t => t.cle !== 'videos'));
+  afficherGrille(choix ? toutesPhotos.filter(p => (p.t || 0) & choix.bit) : toutesPhotos);
+}
+function afficherGrille(liste) {
+  photos = liste;
+  const c = $('photos');
+  c.innerHTML = liste.length ? '' : '<div class="chargement"><svg class="perso"><use href="#canard"/></svg>Pas de photo de ce genre pour l\'instant.</div>';
+  liste.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'photo' + (p.video ? ' video' : '');
+    d.dataset.img = p.id;
+    d.onclick = () => ouvrirPhoto(i);
+    d.style.setProperty('--i', Math.min(c.children.length, 12));
+    c.appendChild(d);
+  });
+  remplirVignettes(c);
 }
 function retourAlbums() { montrer('ecran-albums'); }
 
