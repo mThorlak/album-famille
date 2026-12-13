@@ -1,5 +1,5 @@
 // Petit service worker : garde l'habillage de l'appli (pas les photos) pour qu'elle s'ouvre vite.
-const VERSION = 'album-v2';
+const VERSION = 'album-v3';
 const FICHIERS = ['./', 'index.html', 'config.js', 'manifest.webmanifest',
   'icones/icone-192.png', 'icones/icone-512.png', 'icones/apple-touch-icon.png'];
 
