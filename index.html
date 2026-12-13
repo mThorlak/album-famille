@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Album de famille</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="theme-color" content="#fff8ee">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Album">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --creme:#fff8ee; --rose:#ffd6e0; --rose-fonce:#f28aa6; --jaune:#ffe9a8; --jaune-fonce:#f5b82e;
+    --menthe:#d4f1e4; --lavande:#e4dcff; --texte:#5a3d37; --ombre:0 6px 0 rgba(242,138,166,.25);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    margin:0; color:var(--texte); font-size:22px;
+    font-family:"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", sans-serif;
+    background-color:var(--creme);
+    background-image:radial-gradient(var(--rose) 2.5px, transparent 3px), radial-gradient(var(--jaune) 2.5px, transparent 3px);
+    background-size:44px 44px; background-position:0 0, 22px 22px;
+    min-height:100vh;
+  }
+  .cache { display:none !important; }
+  svg.perso { display:block; }
+
+  /* En-tête */
+  header {
+    position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px;
+    padding:12px 16px; background:rgba(255,248,238,.95); border-bottom:4px dotted var(--rose-fonce);
+  }
+  h1 { font-size:27px; font-weight:800; margin:0; flex:1; line-height:1.2; }
+  header svg.perso { width:52px; height:52px; flex:none; }
+
+  /* Boutons : gros, ronds, contrastés */
+  button {
+    font:inherit; font-weight:800; border:0; border-radius:999px; padding:14px 24px; cursor:pointer;
+    background:var(--rose-fonce); color:#fff; box-shadow:0 5px 0 #d06683; transition:transform .08s;
+  }
+  button:active { transform:translateY(4px); box-shadow:0 1px 0 #d06683; }
+  button.secondaire { background:var(--jaune); color:var(--texte); box-shadow:0 5px 0 var(--jaune-fonce); }
+
+  /* Écran du code */
+  #ecran-code { max-width:440px; margin:0 auto; padding:36px 24px; text-align:center; }
+  .duo { display:flex; justify-content:center; align-items:flex-end; gap:6px; margin-bottom:8px; }
+  .duo svg.perso { width:120px; height:120px; }
+  .duo .coeur { font-size:34px; color:var(--rose-fonce); animation:battre 1.4s infinite; margin-bottom:40px; }
+  .carte { background:#fff; border-radius:32px; padding:26px 22px; box-shadow:var(--ombre); border:3px solid var(--rose); }
+  #ecran-code h1 { font-size:30px; }
+  #ecran-code input {
+    font:inherit; font-size:36px; letter-spacing:10px; text-align:center; width:100%; padding:16px;
+    border:3px solid var(--rose); border-radius:22px; margin:20px 0; background:var(--creme); color:var(--texte);
+  }
+  #ecran-code input:focus { outline:none; border-color:var(--rose-fonce); }
+  #ecran-code button { width:100%; font-size:26px; padding:18px; }
+  .message { color:#c0395d; font-weight:800; min-height:32px; margin-top:16px; }
+
+  /* Grilles */
+  .grille { display:grid; gap:18px; padding:18px; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); }
+  .album {
+    background:#fff; border-radius:28px; padding:10px; cursor:pointer; box-shadow:var(--ombre);
+    border:3px solid var(--rose); transition:transform .1s;
+  }
+  .album:nth-child(3n+2) { border-color:var(--jaune); box-shadow:0 6px 0 rgba(245,184,46,.3); }
+  .album:nth-child(3n) { border-color:var(--menthe); box-shadow:0 6px 0 rgba(120,190,160,.3); }
+  .album:active { transform:scale(.97); }
+  .album .vignette { aspect-ratio:1; border-radius:20px; background:var(--creme) center/cover no-repeat; }
+  .album .nom { overflow-wrap:break-word; hyphens:auto; padding:10px 6px 2px; font-weight:800; font-size:22px; }
+  .album .nb { padding:0 6px 6px; color:#a07a72; font-size:18px; }
+  .photo {
+    aspect-ratio:1; border-radius:22px; background:var(--rose) center/cover no-repeat; cursor:pointer;
+    border:4px solid #fff; box-shadow:0 4px 0 rgba(242,138,166,.25);
+  }
+
+  /* Visionneuse */
+  #visionneuse { position:fixed; inset:0; background:#3a2a28; z-index:10; display:flex; flex-direction:column; }
+  #visionneuse .barre { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; color:#fff; font-weight:800; }
+  #visionneuse .barre svg.perso { width:40px; height:40px; display:inline-block; vertical-align:middle; margin-right:8px; }
+  #visionneuse .scene { flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:0 10px; }
+  #visionneuse img, #visionneuse video { max-width:100%; max-height:100%; object-fit:contain; border-radius:18px; border:6px solid #fff; background:#000; }
+  #visionneuse .attente-video { text-align:center; color:#fff; font-weight:800; font-size:24px; }
+  #visionneuse .attente-video svg.perso { width:90px; height:90px; margin:0 auto 12px; animation:sautiller .7s ease-in-out infinite alternate; }
+  #visionneuse .jauge { width:220px; height:18px; margin:14px auto 0; border-radius:999px; background:rgba(255,255,255,.2); overflow:hidden; }
+  #visionneuse .jauge div { height:100%; width:0; background:var(--jaune); border-radius:999px; transition:width .3s; }
+  /* Les vidéos ont un gros bouton ▶ sur leur vignette */
+  .photo.video, .album .vignette { position:relative; }
+  .photo.video::after, .album .vignette.video::after {
+    content:"▶"; position:absolute; right:8px; bottom:8px; width:44px; height:44px; border-radius:50%;
+    background:rgba(255,255,255,.92); color:var(--rose-fonce); font-size:20px; line-height:44px; text-align:center; padding-left:3px;
+    box-shadow:0 3px 0 rgba(0,0,0,.12);
+  }
+  .photo.video:not(.chargee) { background-color:var(--lavande); }
+  #visionneuse .nav { display:flex; gap:14px; padding:14px; }
+  #visionneuse .nav button { flex:1; font-size:26px; padding:20px; }
+
+  /* Chargement */
+  .chargement { grid-column:1/-1; text-align:center; padding:40px; color:#a07a72; font-weight:800; }
+  .chargement svg.perso { width:80px; height:80px; margin:0 auto 10px; animation:sautiller .7s ease-in-out infinite alternate; }
+
+  @keyframes sautiller { from { transform:translateY(0); } to { transform:translateY(-14px); } }
+  @keyframes battre { 0%,100% { transform:scale(1); } 50% { transform:scale(1.25); } }
+
+  /* ---------- Animations douces ---------- */
+  /* Les personnages se dandinent */
+  .duo svg.perso { animation:dandiner 2.4s ease-in-out infinite; transform-origin:50% 90%; }
+  .duo svg.perso:last-child { animation-delay:-1.2s; }
+  .duo.joie svg.perso { animation:hop .45s ease-out 2; }
+  header svg.perso { animation:coucou 5s ease-in-out infinite; transform-origin:50% 90%; }
+  header svg.perso:last-child { animation-delay:-2.5s; }
+  /* Clignement des yeux */
+  .oeil { animation:cligner 4.5s infinite; transform-box:fill-box; transform-origin:center; }
+  /* Carte qui tremble si le code est faux */
+  .carte.secoue { animation:secouer .45s; }
+  /* Les albums et les photos apparaissent en douceur, l'un après l'autre */
+  .album, .photo { animation:apparaitre .45s ease-out backwards; animation-delay:calc(var(--i, 0) * 60ms); }
+  .photo, .album .vignette { transition:opacity .4s; }
+  .photo:not(.chargee), .album .vignette:not(.chargee) { opacity:.55; }
+  /* La grande photo glisse depuis le bon côté */
+  #grande.vers-gauche { animation:glisserG .3s ease-out; }
+  #grande.vers-droite { animation:glisserD .3s ease-out; }
+  #grande.ouvrir, #film.ouvrir { animation:zoomer .3s ease-out; }
+  #film.vers-gauche { animation:glisserG .3s ease-out; }
+  #film.vers-droite { animation:glisserD .3s ease-out; }
+  /* Petits cœurs qui flottent en arrière-plan */
+  .bulles { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+  .bulles span { position:absolute; bottom:-40px; font-size:26px; color:var(--rose-fonce); opacity:0; animation:monter 14s linear infinite; }
+  .bulles span:nth-child(1) { left:8%;  animation-delay:0s; }
+  .bulles span:nth-child(2) { left:28%; animation-delay:-5s; font-size:20px; color:var(--jaune-fonce); }
+  .bulles span:nth-child(3) { left:52%; animation-delay:-9s; }
+  .bulles span:nth-child(4) { left:74%; animation-delay:-3s; font-size:18px; color:#7cc4a4; }
+  .bulles span:nth-child(5) { left:90%; animation-delay:-11s; font-size:22px; }
+  #ecran-code, #ecran-albums, #ecran-photos { position:relative; z-index:1; }
+
+  @keyframes dandiner { 0%,100% { transform:rotate(-6deg); } 50% { transform:rotate(6deg) translateY(-4px); } }
+  @keyframes hop { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-26px) scale(1.05); } }
+  @keyframes coucou { 0%,80%,100% { transform:rotate(0); } 85% { transform:rotate(-12deg); } 90% { transform:rotate(10deg) translateY(-4px); } 95% { transform:rotate(-4deg); } }
+  @keyframes cligner { 0%,92%,100% { transform:scaleY(1); } 95% { transform:scaleY(.1); } }
+  @keyframes secouer { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-12px); } 40%,80% { transform:translateX(12px); } }
+  @keyframes apparaitre { from { opacity:0; transform:translateY(18px) scale(.94); } to { opacity:1; transform:none; } }
+  @keyframes glisserG { from { opacity:.3; transform:translateX(60px); } to { opacity:1; transform:none; } }
+  @keyframes glisserD { from { opacity:.3; transform:translateX(-60px); } to { opacity:1; transform:none; } }
+  @keyframes zoomer { from { opacity:0; transform:scale(.85); } to { opacity:1; transform:none; } }
+  @keyframes monter { 0% { transform:translateY(0) rotate(0); opacity:0; } 10% { opacity:.5; } 90% { opacity:.4; } 100% { transform:translateY(-110vh) rotate(25deg); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important; } .bulles { display:none; } }
+</style>
+</head>
+<body>
+
+<!-- Petits personnages dessinés pour l'album -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="canard" viewBox="0 0 100 100">
+    <ellipse cx="50" cy="93" rx="26" ry="4" fill="#000" opacity=".08"/>
+    <path d="M50 8c-4 0-6 4-4 8 2-3 5-3 7-1 0-4-1-7-3-7z" fill="#f5b82e"/>
+    <ellipse cx="50" cy="56" rx="38" ry="36" fill="#ffe27a"/>
+    <ellipse cx="50" cy="60" rx="30" ry="26" fill="#fff0b0"/>
+    <path d="M14 62c-8-2-10 8-2 12 6 2 9-2 9-6z" fill="#f5c842"/>
+    <path d="M86 62c8-2 10 8 2 12-6 2-9-2-9-6z" fill="#f5c842"/>
+    <ellipse class="oeil" cx="36" cy="50" rx="4.5" ry="5.5" fill="#4a332e"/>
+    <ellipse class="oeil" cx="64" cy="50" rx="4.5" ry="5.5" fill="#4a332e"/>
+    <circle cx="37.5" cy="48" r="1.6" fill="#fff"/><circle cx="65.5" cy="48" r="1.6" fill="#fff"/>
+    <ellipse cx="27" cy="62" rx="6" ry="3.5" fill="#ff9fb5" opacity=".7"/>
+    <ellipse cx="73" cy="62" rx="6" ry="3.5" fill="#ff9fb5" opacity=".7"/>
+    <path d="M40 58q10-6 20 0q-10 10-20 0z" fill="#ff9b3d"/>
+    <path d="M42 60q8 3 16 0" stroke="#e07b22" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="cochon" viewBox="0 0 100 100">
+    <ellipse cx="50" cy="93" rx="28" ry="4" fill="#000" opacity=".08"/>
+    <path d="M20 30L16 10l20 10z" fill="#f7a8bd"/><path d="M80 30l4-20-20 10z" fill="#f7a8bd"/>
+    <path d="M22 26l-2-10 9 5z" fill="#f28aa6"/><path d="M78 26l2-10-9 5z" fill="#f28aa6"/>
+    <ellipse cx="50" cy="56" rx="40" ry="36" fill="#ffc4d2"/>
+    <ellipse class="oeil" cx="36" cy="48" rx="4.5" ry="5.5" fill="#4a332e"/>
+    <ellipse class="oeil" cx="64" cy="48" rx="4.5" ry="5.5" fill="#4a332e"/>
+    <circle cx="37.5" cy="46" r="1.6" fill="#fff"/><circle cx="65.5" cy="46" r="1.6" fill="#fff"/>
+    <ellipse cx="24" cy="62" rx="6.5" ry="4" fill="#ff8fab" opacity=".7"/>
+    <ellipse cx="76" cy="62" rx="6.5" ry="4" fill="#ff8fab" opacity=".7"/>
+    <ellipse cx="50" cy="63" rx="14" ry="10" fill="#f7a0b8"/>
+    <ellipse cx="45" cy="63" rx="2.8" ry="4" fill="#c9617e"/>
+    <ellipse cx="55" cy="63" rx="2.8" ry="4" fill="#c9617e"/>
+    <path d="M44 77q6 4 12 0" stroke="#c9617e" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div class="bulles" aria-hidden="true"><span>♥</span><span>✿</span><span>♥</span><span>✿</span><span>♥</span></div>
+
+<div id="ecran-code">
+  <div class="duo">
+    <svg class="perso"><use href="#canard"/></svg>
+    <span class="coeur">♥</span>
+    <svg class="perso"><use href="#cochon"/></svg>
+  </div>
+  <div class="carte">
+    <h1 class="titre">Album de famille</h1>
+    <p>Entrez le code de la famille&nbsp;:</p>
+    <input id="code" type="password" inputmode="numeric" autocomplete="off">
+    <button onclick="valider()">Voir les photos ♡</button>
+    <div class="message" id="msg-code"></div>
+  </div>
+</div>
+
+<div id="ecran-albums" class="cache">
+  <header><svg class="perso"><use href="#canard"/></svg><h1 class="titre">Album de famille</h1><svg class="perso"><use href="#cochon"/></svg></header>
+  <div id="albums" class="grille"><div class="chargement"><svg class="perso"><use href="#canard"/></svg>Chargement…</div></div>
+</div>
+
+<div id="ecran-photos" class="cache">
+  <header><button class="secondaire" onclick="retourAlbums()">‹ Retour</button><h1 id="titre-album"></h1><svg class="perso"><use href="#cochon"/></svg></header>
+  <div id="photos" class="grille"></div>
+</div>
+
+<div id="visionneuse" class="cache">
+  <div class="barre"><span><svg class="perso"><use href="#canard"/></svg><span id="compteur"></span></span><button class="secondaire" onclick="fermer()">✕ Fermer</button></div>
+  <div class="scene" id="scene">
+    <img id="grande">
+    <video id="film" class="cache" controls playsinline preload="auto"></video>
+    <div id="attente-video" class="attente-video cache">
+      <svg class="perso"><use href="#cochon"/></svg>
+      <div id="texte-video">La vidéo arrive…</div>
+      <div class="jauge"><div id="jauge-video"></div></div>
+    </div>
+  </div>
+  <div class="nav"><button onclick="bouger(-1)">‹ Avant</button><button onclick="bouger(1)">Après ›</button></div>
+</div>
+
+<script>
+let CODE = localStorage.getItem('codeFamille') || '';
+let photos = [], index = 0;
+const $ = id => document.getElementById(id);
+
+// Dans la page Google (lien /exec) on passe par google.script.run ;
+// dans l'appli installée, on appelle le même script par internet (adresse dans config.js).
+function appel(fn, ...args) {
+  if (window.google && google.script && google.script.run)
+    return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](CODE, ...args));
+  return fetch(window.ALBUM_API, { method: 'POST', body: JSON.stringify({ fn: fn, code: CODE, args: args }) })
+    .then(r => r.json())
+    .then(r => { if (!r.ok) throw new Error(r.e); return r.r; });
+}
+function erreur(e) {
+  const m = String(e && e.message || e);
+  if (m.includes('CODE_FAUX')) { localStorage.removeItem('codeFamille'); montrer('ecran-code'); $('msg-code').textContent = 'Oups ! Code incorrect, réessayez.'; rejouer(document.querySelector('.carte'), 'secoue'); }
+  else if (m.includes('TROP_ESSAIS')) { montrer('ecran-code'); $('msg-code').textContent = 'Trop d\'essais. Réessayez dans 15 minutes.'; }
+  else if (m.includes('ANNULE') || m.includes('PAS_DE_VIGNETTE')) return;
+  else alert('Un problème est survenu. Réessayez dans un instant.');
+}
+function rejouer(el, classe) { el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe); }
+function montrer(id) {
+  ['ecran-code','ecran-albums','ecran-photos'].forEach(e => $(e).classList.toggle('cache', e !== id));
+  window.scrollTo(0, 0);
+}
+
+// Images chargées une par une (petites vignettes), mémorisées pendant la visite.
+const memo = {};
+function chargerImage(id, taille) {
+  const k = id + '_' + taille;
+  if (!memo[k]) memo[k] = appel('image', id, taille);
+  return memo[k];
+}
+function remplirVignettes(conteneur) {
+  const els = [...conteneur.querySelectorAll('[data-img]')];
+  const obs = new IntersectionObserver(entrees => entrees.forEach(en => {
+    if (!en.isIntersecting) return;
+    obs.unobserve(en.target);
+    chargerImage(en.target.dataset.img, 400).then(u => { en.target.style.backgroundImage = 'url(' + u + ')'; en.target.classList.add('chargee'); }).catch(() => {});
+  }), { rootMargin: '300px' });
+  els.forEach(e => obs.observe(e));
+}
+
+function valider() {
+  CODE = $('code').value.trim();
+  $('msg-code').textContent = '';
+  chargerAlbums(true);
+}
+
+function chargerAlbums(depuisCode) {
+  appel('listerAlbums').then(albums => {
+    if (depuisCode) localStorage.setItem('codeFamille', CODE); // le code est retenu sur ce téléphone
+    const duo = document.querySelector('.duo');
+    if (depuisCode && !matchMedia('(prefers-reduced-motion: reduce)').matches) { duo.classList.add('joie'); setTimeout(() => { duo.classList.remove('joie'); montrer('ecran-albums'); }, 900); }
+    else montrer('ecran-albums');
+    const c = $('albums');
+    c.innerHTML = albums.length ? '' : '<div class="chargement"><svg class="perso"><use href="#canard"/></svg>Pas encore de photos… bientôt !</div>';
+    albums.forEach(a => {
+      const d = document.createElement('div');
+      d.className = 'album';
+      d.innerHTML = '<div class="vignette' + (a.nb ? '' : ' video') + '" data-img="' + a.couverture + '"></div><div class="nom"></div><div class="nb">' + compte(a) + '</div>';
+      d.querySelector('.nom').textContent = a.nom;
+      d.onclick = () => ouvrirAlbum(a);
+      d.style.setProperty('--i', Math.min(c.children.length, 12));
+      c.appendChild(d);
+    });
+    remplirVignettes(c);
+  }).catch(erreur);
+}
+
+function compte(a) {
+  const nbV = a.nbVideos || 0, t = [];
+  if (a.nb) t.push(a.nb + ' photo' + (a.nb > 1 ? 's' : ''));
+  if (nbV) t.push(nbV + ' vidéo' + (nbV > 1 ? 's' : ''));
+  return t.join(' · ');
+}
+
+function ouvrirAlbum(a) {
+  $('titre-album').textContent = a.nom;
+  $('photos').innerHTML = '<div class="chargement"><svg class="perso"><use href="#cochon"/></svg>Chargement…</div>';
+  montrer('ecran-photos');
+  appel('listerPhotos', a.id).then(liste => {
+    photos = liste;
+    const c = $('photos');
+    c.innerHTML = '';
+    liste.forEach((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'photo' + (p.video ? ' video' : '');
+      d.dataset.img = p.id;
+      d.onclick = () => ouvrirPhoto(i);
+      d.style.setProperty('--i', Math.min(c.children.length, 12));
+      c.appendChild(d);
+    });
+    remplirVignettes(c);
+  }).catch(erreur);
+}
+function retourAlbums() { montrer('ecran-albums'); }
+
+function ouvrirPhoto(i) {
+  index = i;
+  $('visionneuse').classList.remove('cache');
+  afficher();
+}
+function afficher(sens) {
+  const classe = sens > 0 ? 'vers-gauche' : sens < 0 ? 'vers-droite' : 'ouvrir';
+  arreterVideo();
+  const p = photos[index];
+  $('compteur').textContent = (index + 1) + ' / ' + photos.length;
+  const img = $('grande'), film = $('film');
+  if (p.video) {
+    img.classList.add('cache'); img.src = '';
+    $('attente-video').classList.remove('cache');
+    $('texte-video').textContent = 'La vidéo arrive…';
+    $('jauge-video').style.width = '0';
+    chargerVideo(p).then(url => {
+      if (photos[index] !== p) return;
+      $('attente-video').classList.add('cache');
+      film.src = url;
+      film.classList.remove('cache');
+      ['vers-gauche','vers-droite','ouvrir'].forEach(c => film.classList.remove(c));
+      rejouer(film, classe);
+      film.play().catch(() => {}); // si le téléphone refuse, on touche ▶
+    }).catch(e => {
+      const m = String(e && e.message || e);
+      if (m.includes('ANNULE')) return;
+      if (m.includes('CODE_FAUX') || m.includes('TROP_ESSAIS')) { fermer(); return erreur(e); }
+      $('texte-video').textContent = m.includes('TROP_GROS') ? 'Cette vidéo est trop longue pour l\'album.' : 'La vidéo n\'a pas pu arriver. Réessayez.';
+    });
+  } else {
+    img.classList.remove('cache');
+    ['vers-gauche','vers-droite','ouvrir'].forEach(c => img.classList.remove(c));
+    rejouer(img, classe);
+    chargerImage(p.id, 400).then(u => { if (photos[index] === p && !img.dataset.hd) img.src = u; }).catch(() => {});
+    img.dataset.hd = '';
+    chargerImage(p.id, 1600).then(u => { if (photos[index] === p) { img.src = u; img.dataset.hd = '1'; } }).catch(erreur);
+  }
+  [index + 1, index - 1].forEach(j => photos[j] && !photos[j].video && chargerImage(photos[j].id, 1600)); // précharge les photos voisines
+}
+
+// Vidéos : téléchargées par morceaux (le dossier Drive reste privé), puis lues sur le téléphone.
+let jetonVideo = 0, urlVideo = null;
+function arreterVideo() {
+  jetonVideo++;
+  const film = $('film');
+  film.pause(); film.removeAttribute('src'); film.load(); film.classList.add('cache');
+  $('attente-video').classList.add('cache');
+  if (urlVideo) { URL.revokeObjectURL(urlVideo); urlVideo = null; }
+}
+function enOctets(b64) {
+  const bin = atob(b64), n = bin.length, out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function chargerVideo(p) {
+  const moi = jetonVideo;
+  const encore = () => { if (moi !== jetonVideo) throw new Error('ANNULE'); };
+  const info = await appel('videoInfo', p.id);
+  encore();
+  const n = Math.max(1, Math.ceil(info.taille / info.morceau));
+  const morceaux = new Array(n);
+  let prochain = 0, faits = 0;
+  const avancer = () => { $('jauge-video').style.width = Math.round(faits * 100 / n) + '%'; $('texte-video').textContent = 'La vidéo arrive… ' + Math.round(faits * 100 / n) + ' %'; };
+  async function ouvrier() {
+    while (prochain < n) {
+      encore();
+      const i = prochain++;
+      let b64;
+      try { b64 = await appel('videoMorceau', p.id, i * info.morceau); }
+      catch (e) { encore(); b64 = await appel('videoMorceau', p.id, i * info.morceau); } // un second essai
+      encore();
+      morceaux[i] = enOctets(b64);
+      faits++; avancer();
+    }
+  }
+  await Promise.all([ouvrier(), ouvrier(), ouvrier()]); // 3 morceaux à la fois
+  encore();
+  // Les vidéos d'iPhone (.mov) se lisent aussi sur Android si on les présente comme mp4.
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  const type = info.type === 'video/quicktime' && !apple ? 'video/mp4' : info.type;
+  urlVideo = URL.createObjectURL(new Blob(morceaux, { type: type }));
+  return urlVideo;
+}
+function bouger(d) { index = (index + d + photos.length) % photos.length; afficher(d); }
+function fermer() { arreterVideo(); $('visionneuse').classList.add('cache'); $('grande').src = ''; }
+
+// Glisser du doigt à gauche / à droite
+let x0 = null;
+$('scene').addEventListener('touchstart', e => x0 = e.touches[0].clientX, { passive: true });
+$('scene').addEventListener('touchend', e => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 50) bouger(dx < 0 ? 1 : -1);
+  x0 = null;
+});
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') valider(); });
+
+if (window.ALBUM_TITRE) { document.title = window.ALBUM_TITRE; document.querySelectorAll('.titre').forEach(h => h.textContent = window.ALBUM_TITRE); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (CODE) chargerAlbums(false);
+</script>
+</body>
+</html>
